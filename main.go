@@ -1,11 +1,10 @@
-
 package main
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 )
 
 func main() {
@@ -13,17 +12,29 @@ func main() {
 	if len(os.Args) > 1 {
 		dir = os.Args[1]
 	}
-	var n int
-	filepath.Walk(dir, func(p string, info os.FileInfo, err error) error {
-		if err != nil || info.IsDir() {
+	fmt.Printf("Duplicate Finder: scanning %s\n", dir)
+	hashes := map[string][]string{}
+	filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
+		if err != nil || info.IsDir() || info.Size() > 1000000 {
 			return nil
 		}
-		if strings.HasPrefix(info.Name(), ".") {
+		data, err := os.ReadFile(path)
+		if err != nil {
 			return nil
 		}
-		n++
-		fmt.Println(p)
+		sum := fmt.Sprintf("%x", sha256.Sum256(data))
+		hashes[sum] = append(hashes[sum], path)
 		return nil
 	})
-	fmt.Printf("%d file(s)\n", n)
+	dupes := 0
+	for sum, files := range hashes {
+		if len(files) > 1 {
+			dupes++
+			fmt.Printf("  DUPE [%s...]:\n", sum[:8])
+			for _, f := range files {
+				fmt.Printf("    - %s\n", f)
+			}
+		}
+	}
+	fmt.Printf("\nFound %d duplicate groups\n", dupes)
 }
